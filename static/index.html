@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loan Application Wizard</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --gray: #94a3b8;
+        }
+        body { font-family: 'Inter', system-ui, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 500px; background: var(--card); padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+        
+        /* Progress Bar */
+        .progress-container { margin-bottom: 30px; background: #e2e8f0; height: 8px; border-radius: 4px; overflow: hidden; }
+        #progress-bar { width: 20%; height: 100%; background: var(--primary); transition: width 0.3s ease; }
+
+        h2 { margin-top: 0; font-size: 1.5rem; color: var(--primary); }
+        .step { display: none; min-height: 200px; }
+        .step.active { display: block; animation: fadeIn 0.4s; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.95rem; }
+        input, select { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 1rem; box-sizing: border-box; outline: none; transition: border-color 0.2s; }
+        input:focus { border-color: var(--primary); }
+
+        .button-group { display: flex; gap: 10px; margin-top: 30px; }
+        button { flex: 1; padding: 14px; border-radius: 8px; font-weight: bold; cursor: pointer; border: none; transition: all 0.2s; }
+        .btn-next { background: var(--primary); color: white; }
+        .btn-prev { background: #e2e8f0; color: var(--text); }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        button:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+        #result { margin-top: 25px; padding: 20px; border-radius: 8px; text-align: center; display: none; font-weight: bold; }
+        .approved { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .rejected { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="progress-container"><div id="progress-bar"></div></div>
+    
+    <form id="loanForm">
+        <div class="step active" data-step="1">
+            <h2>Basic Information</h2>
+            <div class="form-group">
+                <label>Application ID</label>
+                <input type="number" id="loan_id" value="101">
+            </div>
+            <div class="form-group">
+                <label>Number of Dependents</label>
+                <input type="number" id="no_of_dependents" placeholder="e.g. 0-5">
+            </div>
+        </div>
+
+        <div class="step" data-step="2">
+            <h2>Education & Employment</h2>
+            <div class="form-group">
+                <label>Education Level</label>
+                <select id="education">
+                    <option value="1">Graduate</option>
+                    <option value="0">Not Graduate</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Are you Self Employed?</label>
+                <select id="self_employed">
+                    <option value="0">No</option>
+                    <option value="1">Yes</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="step" data-step="3">
+            <h2>Financial Details</h2>
+            <div class="form-group">
+                <label>Annual Income (₹)</label>
+                <input type="number" id="income_annum">
+            </div>
+            <div class="form-group">
+                <label>Requested Loan Amount (₹)</label>
+                <input type="number" id="loan_amount">
+            </div>
+            <div class="form-group">
+                <label>Loan Term (Months)</label>
+                <input type="number" id="loan_term">
+            </div>
+        </div>
+
+        <div class="step" data-step="4">
+            <h2>Credit History</h2>
+            <div class="form-group">
+                <label>CIBIL Score (300-900)</label>
+                <input type="number" id="cibil_score" placeholder="Enter your credit score">
+            </div>
+        </div>
+
+        <div class="step" data-step="5">
+            <h2>Asset Valuation</h2>
+            <div class="form-group"><label>Residential Assets</label><input type="number" id="residential_assets_value"></div>
+            <div class="form-group"><label>Commercial Assets</label><input type="number" id="commercial_assets_value"></div>
+            <div class="form-group"><label>Luxury Assets</label><input type="number" id="luxury_assets_value"></div>
+            <div class="form-group"><label>Bank Asset Value</label><input type="number" id="bank_asset_value"></div>
+        </div>
+
+        <div class="button-group">
+            <button type="button" class="btn-prev" id="prevBtn" disabled>Back</button>
+            <button type="button" class="btn-next" id="nextBtn">Next</button>
+        </div>
+    </form>
+
+    <div id="result"></div>
+</div>
+
+<script>
+    let currentStep = 1;
+    const totalSteps = 5;
+    const form = document.getElementById('loanForm');
+    const steps = document.querySelectorAll('.step');
+    const progressBar = document.getElementById('progress-bar');
+    const nextBtn = document.getElementById('nextBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const resultDiv = document.getElementById('result');
+
+    function updateUI() {
+        steps.forEach(step => step.classList.remove('active'));
+        document.querySelector(`[data-step="${currentStep}"]`).classList.add('active');
+        
+        // Update progress bar
+        progressBar.style.width = `${(currentStep / totalSteps) * 100}%`;
+        
+        // Update buttons
+        prevBtn.disabled = currentStep === 1;
+        nextBtn.innerText = currentStep === totalSteps ? 'Submit Application' : 'Next';
+        
+        resultDiv.style.display = 'none';
+    }
+
+    nextBtn.addEventListener('click', async () => {
+        if (currentStep < totalSteps) {
+            currentStep++;
+            updateUI();
+        } else {
+            // Final Submission
+            const formData = {
+                loan_id: parseInt(document.getElementById('loan_id').value),
+                no_of_dependents: parseInt(document.getElementById('no_of_dependents').value),
+                education: parseInt(document.getElementById('education').value),
+                self_employed: parseInt(document.getElementById('self_employed').value),
+                income_annum: parseInt(document.getElementById('income_annum').value),
+                loan_amount: parseInt(document.getElementById('loan_amount').value),
+                loan_term: parseInt(document.getElementById('loan_term').value),
+                cibil_score: parseInt(document.getElementById('cibil_score').value),
+                residential_assets_value: parseInt(document.getElementById('residential_assets_value').value),
+                commercial_assets_value: parseInt(document.getElementById('commercial_assets_value').value),
+                luxury_assets_value: parseInt(document.getElementById('luxury_assets_value').value),
+                bank_asset_value: parseInt(document.getElementById('bank_asset_value').value)
+            };
+
+            nextBtn.innerText = "Processing...";
+            nextBtn.disabled = true;
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                const data = await response.json();
+                
+                resultDiv.style.display = 'block';
+                resultDiv.innerText = `Result: ${data.prediction}`;
+                resultDiv.className = data.prediction === 'Approved' ? 'approved' : 'rejected';
+            } catch (err) {
+                alert("Server error. Check if FastAPI is running.");
+            } finally {
+                nextBtn.innerText = "Submit Application";
+                nextBtn.disabled = false;
+            }
+        }
+    });
+
+    prevBtn.addEventListener('click', () => {
+        if (currentStep > 1) {
+            currentStep--;
+            updateUI();
+        }
+    });
+
+    updateUI();
+</script>
+
+</body>
+</html>
